@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chimera.local/schemas/ces_event.schema.json",
+  "title": "CHIMERA Common Event Schema (CES) v1",
+  "description": "Normalized behavioral event emitted by Linux and Windows sandbox agents and pushed to Redis Streams (chimera:events:<job_id>).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "job_id",
+    "platform",
+    "type",
+    "ts",
+    "seq",
+    "pid",
+    "ppid",
+    "process_name",
+    "details"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+      "description": "ULID uniquely identifying this event."
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "CHIMERA analysis job identifier."
+    },
+    "platform": {
+      "type": "string",
+      "enum": ["linux", "windows"]
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "process.create",
+        "process.exit",
+        "file.create",
+        "file.write",
+        "file.delete",
+        "file.rename",
+        "registry.set",
+        "registry.delete",
+        "net.connect",
+        "net.dns",
+        "net.listen",
+        "syscall",
+        "module.load",
+        "resource.sample",
+        "memory.protect"
+      ]
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC RFC 3339 timestamp with microsecond precision."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "VM-monotonic per-job sequence number used for ordering and gap detection."
+    },
+    "pid": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ppid": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "process_name": {
+      "type": "string",
+      "maxLength": 260
+    },
+    "process_start_time": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Process creation timestamp/ticks used together with pid as (pid, start_time) to prevent PID-reuse ambiguity."
+    },
+    "details": {
+      "type": "object",
+      "description": "Event-type-specific structured payload.",
+      "additionalProperties": true
+    }
+  }
+}

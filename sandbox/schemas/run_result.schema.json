@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chimera.local/schemas/run_result.schema.json",
+  "title": "CHIMERA Dynamic Run Result & Coverage Contract v1",
+  "description": "Returned by the dynamic sandbox controller to the orchestrator and scoring engine at the end of a run.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "job_id",
+    "platform",
+    "coverage",
+    "coverage_factor",
+    "termination_reason",
+    "duration_configured_s",
+    "duration_actual_s",
+    "events_total",
+    "events_lost",
+    "evasion_indicators"
+  ],
+  "properties": {
+    "job_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "platform": { "type": "string", "enum": ["linux", "windows"] },
+    "coverage": {
+      "type": "string",
+      "enum": [
+        "FULL",
+        "EXITED_EARLY",
+        "CRASHED",
+        "STALLED",
+        "EVASION_SUSPECTED",
+        "SAFETY_STOPPED"
+      ]
+    },
+    "coverage_factor": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "termination_reason": {
+      "type": "string",
+      "enum": [
+        "TIMEOUT",
+        "ANALYST_TERMINATED",
+        "SAMPLE_EXITED",
+        "SAMPLE_CRASHED",
+        "SAFETY_STOP",
+        "AGENT_SILENT"
+      ]
+    },
+    "duration_configured_s": { "type": "number", "minimum": 0 },
+    "duration_actual_s": { "type": "number", "minimum": 0 },
+    "exit_code": { "type": ["integer", "null"] },
+    "signal": { "type": ["integer", "null"] },
+    "events_total": { "type": "integer", "minimum": 0 },
+    "events_lost": { "type": "integer", "minimum": 0 },
+    "watchdog_trigger": {
+      "type": ["string", "null"],
+      "description": "Limit exceeded if termination_reason == SAFETY_STOP (e.g. wall_clock, cpu_quota, memory_bytes, disk_write_bytes, packet_rate)."
+    },
+    "evasion_indicators": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "pcap_path": { "type": ["string", "null"] },
+    "memory_dump_path": { "type": ["string", "null"] },
+    "network_summary": {
+      "type": "object",
+      "properties": {
+        "dns_queries": { "type": "array", "items": { "type": "string" } },
+        "http_requests": { "type": "array", "items": { "type": "object" } },
+        "unique_ips": { "type": "array", "items": { "type": "string" } },
+        "total_packets": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+<!--
+  CHIMERA Isolated Sandbox Virtual Network
+  Security invariant: NO <forward> element -> no NAT, no route to host LAN or Internet.
+  Host-side fake DNS/HTTP (INetSim-style) and tcpdump PCAP bind to chimera-br0 (10.13.37.1).
+-->
+<network>
+  <name>chimera-isolated</name>
+  <bridge name="chimera-br0" stp="on" delay="0"/>
+  <domain name="chimera.local" localOnly="yes"/>
+  <dns enable="no"/>
+  <ip address="10.13.37.1" netmask="255.255.255.0">
+    <dhcp>
+      <range start="10.13.37.10" end="10.13.37.250"/>
+    </dhcp>
+  </ip>
+</network>

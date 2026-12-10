@@ -1,0 +1,22 @@
+[package]
+name = "chimera-windows-samples"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Demo-safe Windows PE test binaries for CHIMERA static (PE) and dynamic (ETW) analysis"
+
+[[bin]]
+name = "benign_util"
+path = "src/bin/benign_util.rs"
+
+[[bin]]
+name = "dropper_demo"
+path = "src/bin/dropper_demo.rs"
+
+[[bin]]
+name = "evasive_sleeper"
+path = "src/bin/evasive_sleeper.rs"
+
+[[bin]]
+name = "crasher_demo"
+path = "src/bin/crasher_demo.rs"

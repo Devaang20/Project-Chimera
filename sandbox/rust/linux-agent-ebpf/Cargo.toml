@@ -1,0 +1,21 @@
+[package]
+name = "linux-agent-ebpf"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "CHIMERA Aya eBPF kernel tracepoints (sched_process_exec/fork/exit, sys_enter_connect, sys_enter_mprotect)"
+
+# Build on Linux with nightly + bpf-linker:
+#   cargo +nightly build --release --target bpfel-unknown-none -Z build-std=core
+
+[dependencies]
+aya-ebpf = "0.1"
+
+[[bin]]
+name = "chimera-ebpf"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+panic = "abort"
+codegen-units = 1
