@@ -1,18 +1,22 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { getEvents } from "../../api/client.js";
 import useData from "../../hooks/useData.js";
 
 export default function EventsTab({ id }) {
   const { data: events, loading } = useData(() => getEvents(id), `getEvents:${id}`);
+  const [searchParams] = useSearchParams();
   const [type, setType] = useState("");
   if (loading) return <p className="muted">Loading…</p>;
 
   const types = [...new Set(events.map((e) => e.type.split(".")[0]))];
-  const shown = events.filter((e) => !type || e.type.startsWith(type));
+  const eventId = searchParams.get("event_id");
+  const shown = events.filter((e) => (!type || e.type.startsWith(type)) && (!eventId || e.event_id === eventId));
 
   return (
     <div className="card">
       <div className="filters">
+        {eventId && <span className="tag">Event: {eventId}</span>}
         <select value={type} onChange={(e) => setType(e.target.value)}>
           <option value="">All types</option>
           {types.map((t) => <option key={t} value={t}>{t}</option>)}

@@ -1,42 +1,35 @@
 import { useState } from "react";
-import { getEvents, getAlerts, sendJobAction } from "../../api/client.js";
-import useData from "../../hooks/useData.js";
-import Placeholder from "../../components/Placeholder.jsx";
+import { sendControl } from "../../api/client.js";
+import useAlerts from "../../hooks/useAlerts.js";
+import ProcessTree from "../../components/ProcessTree.jsx";
 
-export default function LiveTab({ id }) {
-  const { data: alerts } = useData(() => getAlerts(id), `getAlerts:${id}`);
-  const { data: events } = useData(() => getEvents(id), `getEvents:${id}`);
+export default function LiveTab({ id, state }) {
+  const { alerts, error: alertsError } = useAlerts(id, state);
   const [status, setStatus] = useState("");
   const [note, setNote] = useState("");
   const [notes, setNotes] = useState([]);
 
   async function act(action) {
-    const r = await sendJobAction(id, action);
-    setStatus(`${r.action} sent`);
+    try {
+      const params = action === "extend" ? { extend_sec: 60 } : {};
+      await sendControl(id, action, params);
+      setStatus(action === "extend" ? "Extended by 60 seconds" : `${action} sent`);
+    } catch (error) {
+      setStatus(error.message);
+    }
   }
 
   function addNote() {
     if (!note.trim()) return;
     setNotes([...notes, note]);
-    sendJobAction(id, "note", { text: note });
+    sendControl(id, "note", { note }).catch((error) => setStatus(error.message));
     setNote("");
   }
-
-  const procs = (events || []).filter((e) => e.type === "process.create");
 
   return (
     <div className="grid-2">
       <div>
-        <Placeholder title="Process tree (Cytoscape.js)" owner="Person 4 (or Person 1)">
-          <ul className="tree">
-            {procs.map((p) => (
-              <li key={p.event_id} style={{ marginLeft: p.ppid === 1 ? 0 : 20 }}>
-                {p.process_name} <span className="muted">pid {p.pid}</span>
-              </li>
-            ))}
-            {procs.length === 0 && <li className="muted">No processes yet</li>}
-          </ul>
-        </Placeholder>
+        <ProcessTree id={id} state={state} refreshKey={alerts.length} />
 
         <div className="card">
           <h3>Analyst controls</h3>
@@ -60,10 +53,13 @@ export default function LiveTab({ id }) {
 
       <div className="card">
         <h3>Live alerts</h3>
-        <p className="muted small">Mock data now; later these arrive through WebSocket.</p>
+        {alertsError && <p className="error">{alertsError}</p>}
         <ul className="alerts">
           {(alerts || []).map((a) => (
-            <li key={a.id}><span className="tag">{a.source}</span> <span className="muted">{a.ts}</span><div>{a.message}</div></li>
+            <li key={a.id || `${a.created_at || a.ts}:${a.title || a.message}`}>
+              <span className="tag">{a.source}</span> <span className="muted">{a.created_at || a.ts}</span>
+              <div>{a.title || a.message}</div>
+            </li>
           ))}
           {alerts && alerts.length === 0 && <li className="muted">No alerts</li>}
         </ul>

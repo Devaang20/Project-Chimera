@@ -9,6 +9,8 @@ import JobDetail from "./pages/JobDetail.jsx";
 import Report from "./pages/Report.jsx";
 import SafetyLimits from "./pages/SafetyLimits.jsx";
 import AuditLog from "./pages/AuditLog.jsx";
+import Rules from "./pages/Rules.jsx";
+import Policies from "./pages/Policies.jsx";
 import Forbidden from "./pages/Forbidden.jsx";
 import NotFound from "./pages/NotFound.jsx";
 
@@ -22,6 +24,8 @@ export default function App() {
         <Route path="/jobs" element={<Jobs />} />
         <Route path="/jobs/:id" element={<JobDetail />} />
         <Route path="/jobs/:id/report" element={<Report />} />
+        <Route path="/rules" element={<Rules />} />
+        <Route path="/policies" element={<Policies />} />
         <Route path="/admin/safety" element={<ProtectedRoute role="admin"><SafetyLimits /></ProtectedRoute>} />
         <Route path="/admin/audit" element={<ProtectedRoute role="admin"><AuditLog /></ProtectedRoute>} />
         <Route path="/forbidden" element={<Forbidden />} />

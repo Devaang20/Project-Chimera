@@ -5,6 +5,8 @@ const analystLinks = [
   { to: "/", label: "Home" },
   { to: "/upload", label: "New analysis" },
   { to: "/jobs", label: "Jobs" },
+  { to: "/rules", label: "Rules" },
+  { to: "/policies", label: "Policies" },
 ];
 
 const adminLinks = [

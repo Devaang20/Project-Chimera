@@ -1,21 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { uploadSample, getPolicies, getSafetyLimits } from "../api/client.js";
-import { thresholdProfiles } from "../mock/data.js";
+import { uploadSample, getSafetyLimits } from "../api/client.js";
 import useData from "../hooks/useData.js";
 
 export default function Upload() {
-  const { data: policies } = useData(getPolicies, "getPolicies");
   const { data: limits } = useData(getSafetyLimits, "getSafetyLimits");
   const [file, setFile] = useState(null);
-  const [policy, setPolicy] = useState("3");
-  const [profile, setProfile] = useState("default");
   const [duration, setDuration] = useState(120);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const max = limits ? limits.max_duration_s : 300;
+  const max = limits ? (limits.max_duration_sec ?? limits.max_duration_s) : 300;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -24,7 +20,7 @@ export default function Upload() {
     setResult(null);
     setBusy(true);
     try {
-      const r = await uploadSample(file, { policy_version: policy, threshold_profile: profile, duration_s: Math.min(duration, max) });
+      const r = await uploadSample(file, Math.min(Math.max(duration, 5), max));
       setResult(r);
     } catch (err) {
       setError(err.message);
@@ -42,22 +38,8 @@ export default function Upload() {
           {file ? <span>{file.name} ({Math.round(file.size / 1024)} KB)</span> : <span>Click to choose a PE or ELF file</span>}
         </label>
 
-        <label>Policy version
-          <select value={policy} onChange={(e) => setPolicy(e.target.value)}>
-            {(policies || []).map((p) => (
-              <option key={p.version} value={p.version}>v{p.version}{p.is_active ? " (active)" : ""}</option>
-            ))}
-          </select>
-        </label>
-
-        <label>Threshold profile
-          <select value={profile} onChange={(e) => setProfile(e.target.value)}>
-            {thresholdProfiles.map((p) => <option key={p}>{p}</option>)}
-          </select>
-        </label>
-
         <label>Run duration (seconds, max {max})
-          <input type="number" min="10" max={max} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
+          <input type="number" min="5" max={max} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
         </label>
 
         {error && <div className="error">{error}</div>}

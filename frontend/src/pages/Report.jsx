@@ -20,6 +20,14 @@ export default function Report() {
   if (error) return <p className="error">{error}</p>;
   if (!r) return <p className="muted">No report yet for this job. <Link to={`/jobs/${id}`}>Back to job</Link></p>;
 
+  const why = r.why || [];
+  const canVsDid = r.can_vs_did || {};
+  const isLegacyCanVsDid = Array.isArray(canVsDid);
+  const network = r.network || {};
+  const notes = r.notes || [];
+  const matchedRules = r.matched_rules || [];
+  const blindSpots = r.blind_spots || [];
+
   return (
     <div>
       <div className="page-head">
@@ -46,46 +54,62 @@ export default function Report() {
       <div className="grid-2">
         <div className="card">
           <h3>Why this verdict</h3>
-          {r.why.length === 0 && <p className="muted">No risky categories found.</p>}
+          {why.length === 0 && <p className="muted">No risky categories found.</p>}
           <ul className="list">
-            {r.why.map((w) => (
+            {why.map((w) => (
               <li key={w.category}>
-                <strong>{w.category}</strong> {w.score.toFixed(2)} <span className="muted">evidence: {w.evidence_ids.join(", ")}</span>
+                <strong>{w.category}</strong>{" "}
+                {w.r_c !== undefined ? `${w.r_c} (weight ${w.weight})` : w.score?.toFixed(2)}
+                {w.reason && <span className="muted"> — {w.reason}</span>}
+                {w.evidence_ids && <span className="muted"> evidence: {w.evidence_ids.join(", ")}</span>}
               </li>
             ))}
           </ul>
-          {r.deciding_evidence.length > 0 && (
+          {(r.deciding_evidence || []).length > 0 && (
             <p className="muted">Deciding evidence (removing it would change the verdict): {r.deciding_evidence.join(", ")}</p>
           )}
         </div>
 
         <div className="card">
           <h3>Can vs Did</h3>
-          <table className="table">
-            <thead><tr><th>Capability</th><th>In file</th><th>At runtime</th><th>Status</th></tr></thead>
-            <tbody>
-              {r.can_vs_did.map((c) => (
-                <tr key={c.capability}>
-                  <td>{c.capability}</td><td>{c.static ? "Yes" : "No"}</td><td>{c.dynamic ? "Yes" : "No"}</td>
-                  <td title={statusText[c.status]}><span className="tag">{c.status}</span></td>
-                </tr>
+          {isLegacyCanVsDid ? (
+            <table className="table">
+              <thead><tr><th>Capability</th><th>In file</th><th>At runtime</th><th>Status</th></tr></thead>
+              <tbody>
+                {canVsDid.map((c) => (
+                  <tr key={c.capability}>
+                    <td>{c.capability}</td><td>{c.static ? "Yes" : "No"}</td><td>{c.dynamic ? "Yes" : "No"}</td>
+                    <td title={statusText[c.status]}><span className="tag">{c.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="grid-2">
+              {["can", "did", "not_observed"].map((key) => (
+                <div key={key}>
+                  <strong>{key.replace("_", " ")}</strong>
+                  {(canVsDid[key] || []).length
+                    ? <ul className="list">{canVsDid[key].map((item) => <li key={item}>{item}</li>)}</ul>
+                    : <p className="muted">None</p>}
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="grid-2">
         <div className="card">
           <h3>Blind spots</h3>
-          {r.blind_spots.length === 0 ? <p className="muted">None recorded.</p> : (
-            <ul className="list">{r.blind_spots.map((b, i) => <li key={i}>{b}</li>)}</ul>
+          {blindSpots.length === 0 ? <p className="muted">None recorded.</p> : (
+            <ul className="list">{blindSpots.map((b, i) => <li key={i}>{b}</li>)}</ul>
           )}
         </div>
         <div className="card">
           <h3>Matched rules</h3>
-          {r.matched_rules.length === 0 ? <p className="muted">None.</p> : (
-            <ul className="list">{r.matched_rules.map((m) => <li key={m} className="mono">{m}</li>)}</ul>
+          {matchedRules.length === 0 ? <p className="muted">None.</p> : (
+            <ul className="list">{matchedRules.map((m) => <li key={m} className="mono">{m}</li>)}</ul>
           )}
         </div>
       </div>
@@ -98,14 +122,14 @@ export default function Report() {
       <div className="grid-2">
         <div className="card">
           <h3>Network summary</h3>
-          <p>IPs: <span className="mono">{r.network.ips.join(", ") || "none"}</span></p>
-          <p>DNS: <span className="mono">{r.network.dns.join(", ") || "none"}</span></p>
-          <p>HTTP: <span className="mono">{r.network.http.join(", ") || "none"}</span></p>
+          <p>IPs: <span className="mono">{(network.ips || []).join(", ") || "none"}</span></p>
+          <p>DNS: <span className="mono">{(network.dns || []).join(", ") || "none"}</span></p>
+          <p>HTTP: <span className="mono">{(network.http || []).join(", ") || "none"}</span></p>
         </div>
         <div className="card">
           <h3>Analyst notes</h3>
-          {r.notes.length === 0 ? <p className="muted">No notes.</p> : (
-            <ul className="list">{r.notes.map((n, i) => <li key={i}><span className="muted">{n.ts} {n.author}:</span> {n.text}</li>)}</ul>
+          {notes.length === 0 ? <p className="muted">No notes.</p> : (
+            <ul className="list">{notes.map((n, i) => <li key={i}><span className="muted">{n.ts} {n.author}:</span> {n.text}</li>)}</ul>
           )}
         </div>
       </div>
