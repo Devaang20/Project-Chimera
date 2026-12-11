@@ -4,7 +4,7 @@ linux:
     why: Can establish or use network communications.
     legitimate_uses: Network clients, servers, update checks, and telemetry.
   process_creation:
-    imports: [fork, vfork, execve, execvp, posix_spawn, system, popen]
+    imports: [fork, vfork, execve, execl, execlp, execvp, posix_spawn, system, popen]
     why: Can start or replace processes.
     legitimate_uses: Shells, service managers, build tools, and application launchers.
   injection:
@@ -69,3 +69,15 @@ combinations:
     category: injection
     why: The combined APIs can control and modify a traced process.
     legitimate_uses: Debuggers, crash handlers, and instrumentation tools.
+  - name: process_spawn_and_network
+    platform: linux
+    imports: [fork, execl, connect]
+    category: process_creation
+    why: Process creation, program execution, and network connection APIs coexist.
+    legitimate_uses: Installers, command-line clients, and service launchers.
+  - name: process_exec_and_network
+    platform: linux
+    imports: [fork, execve, connect]
+    category: process_creation
+    why: Process creation, program execution, and network connection APIs coexist.
+    legitimate_uses: Installers, command-line clients, and service launchers.

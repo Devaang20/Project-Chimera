@@ -1,6 +1,7 @@
 """Bounded static-analysis entry point for the backend and CLI."""
 
 import multiprocessing
+import json
 from pathlib import Path
 from queue import Empty
 from typing import Any
@@ -12,18 +13,20 @@ ANALYSIS_TIMEOUT_SECONDS = 45
 
 
 def _failure(message: str) -> dict[str, Any]:
-    return {"normalized_static": None, "functions": [], "cfg": [], "evidence": [], "warnings": [message]}
+    return {"normalized_static": None, "functions": [], "cfg": {"nodes": [], "edges": [], "truncated": False}, "evidence": [], "warnings": [message]}
 
 
-def _analyze_path(path_text: str) -> dict[str, Any]:
-    from backend.static_analysis.adapters.elf import normalize_elf
-    from backend.static_analysis.adapters.pe import normalize_pe
-    from backend.static_analysis.capabilities import classify_imports
-    from backend.static_analysis.cfg import build_cfg
-    from backend.static_analysis.disasm import MAX_INSTRUCTIONS, disassemble
-    from backend.static_analysis.evidence import to_evidence
-    from backend.static_analysis.functions import discover_functions
-    from backend.static_analysis.strings import extract_strings
+def _analyze_path(path_text: str, include_disassembly: bool = False) -> dict[str, Any]:
+    from .adapters.elf import normalize_elf
+    from .adapters.pe import normalize_pe
+    from .api_compat import to_backend_shape
+    from .capabilities import classify_imports
+    from .cfg import build_cfg
+    from .disasm import MAX_INSTRUCTIONS, disassemble
+    from .evidence import to_evidence
+    from .findings import build_findings
+    from .functions import discover_functions
+    from .strings import extract_strings
 
     path = Path(path_text)
     with path.open("rb") as stream:
@@ -44,47 +47,38 @@ def _analyze_path(path_text: str) -> dict[str, Any]:
     warnings.extend(disasm_warnings)
     function_result = discover_functions(path, instructions)
     suspicious = {name for clue in capabilities if clue["category"] in {"injection", "anti_analysis", "persistence"} for name in clue["imports"]}
-    cfg = build_cfg(instructions, function_result["functions"], suspicious)
-    cfg["call_graph"] = function_result["call_graph"]
-    normalized["strings"] = strings
-    normalized["capabilities"] = capabilities
-    normalized["disassembly"] = instructions
-    normalized["cfg"] = cfg
-
-    findings: list[dict[str, Any]] = []
-    for warning in warnings:
-        lowered = warning.lower()
-        if any(term in lowered for term in ("writable and executable", "outside executable", "high entropy", "odd section name")):
-            kind = "section_anomaly" if "section" in lowered else "entry_point_anomaly"
-            findings.append({"type": kind, "description": warning, "confidence": 0.65, "raw_references": [{"observation": warning}]})
-    findings.extend(capabilities)
+    full_cfg = build_cfg(instructions, function_result["functions"], suspicious)
+    findings = build_findings(warnings, capabilities, strings, normalized["imports"], full_cfg)
+    normalized["warnings"] = warnings
+    normalized, function_summaries, cfg = to_backend_shape(
+        normalized, strings, capabilities, instructions, function_result["functions"], full_cfg,
+        include_disassembly, function_result["call_graph"]
+    )
+    normalized["function_instruction_summary"] = function_summaries
 
     schemas = Path(__file__).with_name("schemas")
     try:
-        normalized_schema = jsonschema.Draft202012Validator(
-            __import__("json").loads((schemas / "normalized_static.schema.json").read_text(encoding="utf-8"))
-        )
-        evidence_schema = jsonschema.Draft202012Validator(
-            __import__("json").loads((schemas / "evidence.schema.json").read_text(encoding="utf-8"))
-        )
+        normalized_schema = jsonschema.Draft202012Validator(json.loads((schemas / "normalized_static.schema.json").read_text(encoding="utf-8")))
+        evidence_schema = jsonschema.Draft202012Validator(json.loads((schemas / "evidence.schema.json").read_text(encoding="utf-8")))
         normalized_schema.validate(normalized)
         evidence = to_evidence(findings)
         for item in evidence:
             evidence_schema.validate(item)
     except Exception as exc:
-        warnings.append(f"Schema validation failed: {type(exc).__name__}: {exc}")
+        detail = exc.message if isinstance(exc, jsonschema.ValidationError) else str(exc)
+        warnings.append(f"Schema validation failed: {type(exc).__name__}: {detail[:500]}")
         evidence = to_evidence(findings)
-    return {"normalized_static": normalized, "functions": function_result["functions"], "cfg": cfg, "evidence": evidence, "warnings": warnings}
+    return {"normalized_static": normalized, "functions": function_summaries, "cfg": cfg, "evidence": evidence, "warnings": warnings}
 
 
-def _worker(path_text: str, output: Any) -> None:
+def _worker(path_text: str, include_disassembly: bool, output: Any) -> None:
     try:
-        output.put(_analyze_path(path_text))
+        output.put(_analyze_path(path_text, include_disassembly))
     except Exception as exc:
         output.put(_failure(f"Static analysis failed: {type(exc).__name__}: {exc}"))
 
 
-def analyze_static(path: str) -> dict[str, Any]:
+def analyze_static(path: str, include_disassembly: bool = False) -> dict[str, Any]:
     """Analyze a file without executing it; return a bounded, schema-checked result."""
     source = Path(path)
     try:
@@ -96,7 +90,7 @@ def analyze_static(path: str) -> dict[str, Any]:
 
     context = multiprocessing.get_context("spawn")
     output = context.Queue(maxsize=1)
-    process = context.Process(target=_worker, args=(str(source.resolve()), output), daemon=True)
+    process = context.Process(target=_worker, args=(str(source.resolve()), include_disassembly, output), daemon=True)
     try:
         process.start()
     except Exception as exc:
