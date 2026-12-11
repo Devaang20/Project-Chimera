@@ -66,6 +66,35 @@ def test_full_analysis_shape_and_schema():
         validate(item, evidence_schema)
     assert set(result) == {"normalized_static", "functions", "cfg", "evidence", "warnings"}
     assert result["cfg"]["nodes"] and result["normalized_static"]["disassembly"]
+    assert len(result["normalized_static"]["disassembly"]) <= 200
+    assert len(result["cfg"]["nodes"]) <= 300 and result["cfg"]["truncated"]
+
+
+def test_full_disassembly_mode_keeps_function_summaries_compact():
+    if not PE_FIXTURE.is_file():
+        pytest.skip("ignored PE fixture missing; copy Windows notepad.exe per setup notes")
+    from backend.static_analysis.analyze import _analyze_path
+
+    result = _analyze_path(str(PE_FIXTURE), include_disassembly=True)
+    assert len(result["normalized_static"]["disassembly"]) > 200
+    assert result["functions"] and "instructions" not in result["functions"][0]
+    assert len(result["cfg"]["nodes"]) <= 300
+
+
+def test_backend_isolated_worker_returns_json_envelope():
+    sample = ROOT / "samples/linux/benign_util"
+    if not sample.is_file():
+        pytest.skip("demo-safe ELF binary missing; build samples/linux first")
+    from backend.app.services.isolate import run_static
+
+    result = run_static(str(sample))
+    normalized = result["normalized_static"]
+    assert normalized["format"] == "ELF" and normalized["arch"] == "x86_64"
+    assert {"flags", "sections", "imports", "exports", "strings", "disassembly", "cfg", "dataflow_findings"} <= normalized.keys()
+    assert result["cfg"]["nodes"] and isinstance(result["evidence"], list)
+    evidence_keys = {"evidence_id", "source", "source_ref", "category", "strength", "rule_confidence", "event_ids", "static_refs"}
+    assert all(evidence_keys <= item.keys() for item in result["evidence"])
+    json.dumps(result)
 
 
 def test_cfg_edges_and_cytoscape_cap():
@@ -103,15 +132,42 @@ def test_benign_sample_has_no_injection_clues():
     from backend.static_analysis.analyze import analyze_static
 
     result = analyze_static(str(candidate))
-    assert not any(item.get("category") in {"injection", "anti_analysis"} for item in result["evidence"])
+    assert not any(item.get("confidence", 0) >= 0.4 for item in result["evidence"])
+
+
+def test_evidence_calibration_and_elf_payload_size():
+    from backend.static_analysis.analyze import _analyze_path
+
+    benign_path = ROOT / "samples/linux/benign_util"
+    dropper_path = ROOT / "samples/linux/dropper_demo"
+    evasive_path = ROOT / "samples/linux/evasive_sleeper"
+    if not all(path.is_file() for path in (benign_path, dropper_path, evasive_path)):
+        pytest.skip("demo-safe ELF binaries missing; build samples/linux first")
+    benign = _analyze_path(str(benign_path))
+    dropper = _analyze_path(str(dropper_path))
+    evasive = _analyze_path(str(evasive_path))
+    notepad = _analyze_path(str(PE_FIXTURE)) if PE_FIXTURE.is_file() else None
+    assert len(json.dumps(benign["normalized_static"])) < 1_000_000
+    assert len(benign["normalized_static"]["disassembly"]) <= 200
+    assert len(benign["cfg"]["nodes"]) <= 300
+    assert not any(item["confidence"] >= 0.4 for item in benign["evidence"])
+    assert any("fork+execl+connect" in item["source_ref"] for item in dropper["evidence"])
+    assert any(item["type"] == "string_import_match" for item in dropper["evidence"])
+    assert any(item["type"] == "virtualization_artifact" for item in evasive["evidence"])
+    if notepad:
+        assert not any(item["confidence"] >= 0.4 for item in notepad["evidence"])
 
 
 def test_elf_plt_annotations_match_objdump():
     if not ELF_SAMPLE.is_file():
         pytest.skip("demo-safe ELF fixture missing; build samples/linux first")
-    path_result = subprocess.run(["wsl", "wslpath", "-u", str(ELF_SAMPLE)], capture_output=True, text=True, timeout=15)
-    if path_result.returncode:
-        pytest.skip("WSL could not map the ELF fixture path")
+    try:
+        version = subprocess.run(["wsl", "objdump", "--version"], capture_output=True, text=True, timeout=15)
+    except FileNotFoundError:
+        pytest.skip("WSL objdump is unavailable")
+    if version.returncode:
+        pytest.skip("WSL objdump is unavailable")
     resolved = {item["resolved_import"] for item in disassemble(ELF_SAMPLE)[0] if item.get("resolved_import")}
-    listing = subprocess.run(["wsl", "objdump", "-d", path_result.stdout.strip()], capture_output=True, text=True, timeout=30, check=True).stdout
+    relative_path = str(ELF_SAMPLE.relative_to(ROOT)).replace("\\", "/")
+    listing = subprocess.run(["wsl", "objdump", "-d", relative_path], capture_output=True, text=True, timeout=30, check=True).stdout
     assert resolved and any(f"{name}@plt" in listing for name in resolved)
