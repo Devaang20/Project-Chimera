@@ -39,9 +39,10 @@ ping -c 1 10.13.37.1
 EOF
 
 cat <<'EOF' > "${TMP_STAGE}/chimera.rules"
--a always,exit -F arch=b64 -S execve,connect,mprotect,ptrace -k chimera
+-a always,exit -F arch=b64 -S execve,connect,ptrace -k chimera
+-a always,exit -F arch=b64 -S mprotect -F a2&4 -k chimera
 -w /sys/devices/virtual/dmi/id/product_name -p r -k chimera_evasion
--w /sys/class/dmi/id/product_name -p r -k chimera_evasion
+-w /sys/devices/virtual/dmi/id/sys_vendor -p r -k chimera_evasion
 EOF
 
 cat <<'EOF' > "${TMP_STAGE}/chimera-agent.service"
@@ -85,7 +86,7 @@ echo "Customizing image with virt-customize (realistic lived-in artifacts + agen
 virt-customize --no-network -a "${GOLDEN_IMG}" \
   --hostname "workstation-finance-04" \
   --copy-in "${TMP_STAGE}/debs:/tmp/" \
-  --run-command "dpkg -i /tmp/debs/*.deb && rm -rf /tmp/debs" \
+  --run-command "dpkg -i /tmp/debs/*.deb && rm -rf /tmp/debs && sed -i 's/^freq = .*/freq = 1/; s/^flush = .*/flush = NONE/' /etc/audit/auditd.conf" \
   --run-command "useradd -m -s /bin/bash analyst || true" \
   --mkdir /home/analyst/Documents \
   --mkdir /home/analyst/Downloads \

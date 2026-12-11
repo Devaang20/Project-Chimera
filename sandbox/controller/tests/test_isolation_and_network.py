@@ -11,6 +11,7 @@ from pathlib import Path
 import jsonschema
 
 from chimera_sandbox.controls import AdminSafetyLimits
+from chimera_sandbox.pcap_capture import HostPcapCapture
 from chimera_sandbox.vm_manager import SandboxVMManager
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -85,6 +86,12 @@ def test_linux_dropper_replay_matches_ces_schema_and_demo_threshold() -> None:
         assert ev["platform"] == "linux"
     net_connects = [e for e in events if e["type"] == "net.connect"]
     assert len(net_connects) == 18  # Triggers > 15 connections / 60s demo threshold
+    assert net_connects[0]["details"]["ip"] == "10.13.37.1"
+    assert net_connects[0]["details"]["port"] == 4444
+    empty_pcap = HostPcapCapture.summarize_pcap(Path("/nonexistent-chimera-test.pcap"))
+    assert empty_pcap["dns"] == empty_pcap["dns_queries"] == []
+    assert empty_pcap["http"] == empty_pcap["http_requests"] == []
+    assert empty_pcap["ips"] == empty_pcap["unique_ips"] == []
 
 
 def test_run_result_and_dynamic_worker_control_contract() -> None:

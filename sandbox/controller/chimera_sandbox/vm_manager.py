@@ -184,6 +184,7 @@ class SandboxVMManager:
         relay_summary_path = run_dir / "relay_summary.json"
         watchdog_report_path = run_dir / "watchdog_report.json"
         deadline_file = run_dir / "deadline_s"
+        started_flag = run_dir / "sample_started"
         terminated_flag = run_dir / "terminated.flag"
         pcap_path = run_dir / "capture.pcap"
         memdump_path = run_dir / "memory.dump"
@@ -191,6 +192,8 @@ class SandboxVMManager:
 
         if terminated_flag.exists():
             terminated_flag.unlink()
+        if started_flag.exists():
+            started_flag.unlink()
         deadline_file.write_text(str(effective_duration), encoding="utf-8")
 
         pcap = HostPcapCapture()
@@ -198,6 +201,7 @@ class SandboxVMManager:
         watchdog_proc: subprocess.Popen[bytes] | None = None
         started = time.monotonic()
         actual_memdump: str | None = None
+        normal_timeout = False
 
         try:
             self.create_overlay(cfg.golden_image_path, overlay_path)
@@ -233,6 +237,8 @@ class SandboxVMManager:
                     str(virtio_sock),
                     "--push-sample",
                     str(cfg.sample_path),
+                    "--started-flag",
+                    str(started_flag),
                     "--summary-out",
                     str(relay_summary_path),
                 ]
@@ -250,11 +256,9 @@ class SandboxVMManager:
                 "--tap-iface",
                 tap_iface,
                 "--max-wall-clock-s",
-                str(effective_duration),
+                str(self.limits.max_duration_s),
                 "--admin-max-wall-clock-s",
                 str(self.limits.max_duration_s),
-                "--deadline-file",
-                str(deadline_file),
                 "--max-memory-bytes",
                 str(self.limits.max_memory_mib * 1024 * 1024),
                 "--max-disk-write-bytes",
@@ -268,7 +272,8 @@ class SandboxVMManager:
                 wd_cmd.extend(["--qemu-pid", str(qemu_pid)])
             watchdog_proc = subprocess.Popen(wd_cmd)
 
-            # Wait up to current effective duration + 60s (re-reading deadline_s if extended)
+            # Count effective_duration once guest agent signals sample start (admin cap still guards total wall clock)
+            sample_started_at: float | None = None
             while True:
                 if deadline_file.exists():
                     try:
@@ -277,7 +282,15 @@ class SandboxVMManager:
                         )
                     except ValueError:
                         pass
-                if time.monotonic() >= started + effective_duration + 60:
+                if sample_started_at is None and started_flag.exists():
+                    sample_started_at = time.monotonic()
+                if (
+                    sample_started_at is not None
+                    and time.monotonic() >= sample_started_at + effective_duration
+                ):
+                    normal_timeout = True
+                    break
+                if time.monotonic() >= started + self.limits.max_duration_s + 5:
                     break
                 if watchdog_proc.poll() is not None or relay_proc.poll() is not None:
                     break
@@ -293,11 +306,12 @@ class SandboxVMManager:
             # Always destroy VM and delete ephemeral overlay
             subprocess.run(["virsh", "destroy", domain], check=False, capture_output=True)
             pcap.stop()
-            if watchdog_proc is not None and watchdog_proc.poll() is None:
-                try:
-                    watchdog_proc.wait(timeout=1.0)
-                except subprocess.TimeoutExpired:
-                    pass
+            for proc in (relay_proc, watchdog_proc):
+                if proc is not None and proc.poll() is None:
+                    try:
+                        proc.wait(timeout=2.0)
+                    except subprocess.TimeoutExpired:
+                        pass
             for proc in (relay_proc, watchdog_proc):
                 if proc is not None and proc.poll() is None:
                     proc.terminate()
@@ -325,6 +339,8 @@ class SandboxVMManager:
             term_reason = "SAFETY_STOP"
         elif terminated_flag.exists():
             term_reason = "ANALYST_TERMINATED"
+        elif normal_timeout:
+            term_reason = "TIMEOUT"
         elif relay_data.get("agent_silent"):
             term_reason = "AGENT_SILENT"
         elif relay_data.get("sample_signal") is not None:

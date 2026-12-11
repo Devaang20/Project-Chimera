@@ -55,8 +55,11 @@ class HostPcapCapture:
         """Extract DNS queries, HTTP requests, unique IPs, and packet count via tshark if available."""
         summary: dict[str, Any] = {
             "dns_queries": [],
+            "dns": [],
             "http_requests": [],
+            "http": [],
             "unique_ips": [],
+            "ips": [],
             "total_packets": 0,
         }
         if not pcap_path.exists() or shutil.which("tshark") is None:
@@ -106,4 +109,7 @@ class HostPcapCapture:
         ips = [line.strip() for line in ip_out.stdout.splitlines() if line.strip()]
         summary["total_packets"] = len(ips)
         summary["unique_ips"] = sorted(set(ips))
+        summary["dns"] = summary["dns_queries"]
+        summary["http"] = summary["http_requests"]
+        summary["ips"] = summary["unique_ips"]
         return summary

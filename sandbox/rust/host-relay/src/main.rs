@@ -57,6 +57,10 @@ struct Args {
     #[arg(long)]
     summary_out: Option<PathBuf>,
 
+    /// Optional flag file touched once guest heartbeat arrives and sample execution starts.
+    #[arg(long)]
+    started_flag: Option<PathBuf>,
+
     /// Maximum Redis Stream length (MAXLEN ~).
     #[arg(long, default_value_t = 100_000)]
     stream_maxlen: usize,
@@ -166,6 +170,7 @@ pub fn detect_evasion_indicator(event: &CesEvent) -> Option<&'static str> {
     if details_lower.contains("/sys/class/dmi/id/")
         || details_lower.contains("/sys/devices/virtual/dmi")
         || details_lower.contains("/proc/scsi/scsi")
+        || details_lower.contains("chimera_evasion")
     {
         return Some("dmi_vm_check");
     }
@@ -360,10 +365,27 @@ fn run_on_stream<S: Read + Write, E: EventSink>(
 ) -> RelaySummary {
     if let Some(ref sample) = args.push_sample {
         info!(job_id = %args.job_id, boot_timeout_s = args.boot_timeout_s, "waiting for guest agent heartbeat...");
-        wait_for_guest_ready(&mut stream, Duration::from_secs(args.boot_timeout_s))
-            .expect("guest agent did not become ready in time");
+        if let Err(err) = wait_for_guest_ready(&mut stream, Duration::from_secs(args.boot_timeout_s))
+        {
+            warn!(job_id = %args.job_id, %err, "guest did not become ready before channel closed");
+            return RelaySummary {
+                job_id: args.job_id.clone(),
+                events_total: 0,
+                events_lost: 0,
+                rejected_frames: 0,
+                last_seq: 0,
+                sample_exit_code: None,
+                sample_signal: None,
+                sample_elapsed_ms: None,
+                evasion_indicators: Vec::new(),
+                agent_silent: true,
+            };
+        }
         push_and_exec_sample(&mut stream, &args.job_id, sample)
             .expect("push and execute sample over virtio-serial");
+        if let Some(ref flag) = args.started_flag {
+            let _ = fs::write(flag, b"started\n");
+        }
         info!(job_id = %args.job_id, ?sample, "pushed and executed sample over virtio-serial");
     }
     relay_stream(
