@@ -1,0 +1,70 @@
+<!--
+  CHIMERA Hardened Windows 10 Sandbox Domain Template (KVM/QEMU + libvirt)
+  Mirrors Linux domain isolation: no NAT/forward, no shared folders/clipboard/USB,
+  seccomp sandbox, sVirt/AppArmor, ephemeral qcow2 overlay, virtio-serial channel.
+-->
+<domain type="kvm" xmlns:qemu="http://libvirt.org/schemas/domain/qemu/1.0">
+  <name>{{ domain_name }}</name>
+  <memory unit="MiB">{{ memory_mib }}</memory>
+  <currentMemory unit="MiB">{{ memory_mib }}</currentMemory>
+  <vcpu placement="static">{{ vcpus }}</vcpu>
+
+  <cputune>
+    <period>100000</period>
+    <quota>{{ cpu_quota_usec }}</quota>
+  </cputune>
+
+  <os>
+    <type arch="x86_64" machine="q35">hvm</type>
+    <boot dev="hd"/>
+  </os>
+
+  <features>
+    <acpi/>
+    <apic/>
+    <hyperv mode="custom">
+      <relaxed state="on"/>
+      <vapic state="on"/>
+      <spinlocks state="on" retries="8191"/>
+    </hyperv>
+  </features>
+
+  <cpu mode="host-passthrough" check="none"/>
+  <clock offset="localtime"/>
+
+  <on_poweroff>destroy</on_poweroff>
+  <on_reboot>destroy</on_reboot>
+  <on_crash>destroy</on_crash>
+
+  <seclabel type="dynamic" model="apparmor" relabel="yes"/>
+
+  <devices>
+    <emulator>/usr/bin/qemu-system-x86_64</emulator>
+
+    <disk type="file" device="disk">
+      <driver name="qemu" type="qcow2" cache="none"/>
+      <source file="{{ overlay_qcow2_path }}"/>
+      <target dev="vda" bus="virtio"/>
+    </disk>
+
+    <interface type="network">
+      <source network="chimera-isolated"/>
+      <model type="virtio"/>
+      <target dev="{{ tap_iface }}"/>
+    </interface>
+
+    <controller type="virtio-serial" index="0"/>
+    <channel type="unix">
+      <source mode="bind" path="{{ virtio_socket_path }}"/>
+      <target type="virtio" name="org.chimera.agent.0"/>
+    </channel>
+
+    <controller type="usb" model="none"/>
+    <memballoon model="none"/>
+  </devices>
+
+  <qemu:commandline>
+    <qemu:arg value="-sandbox"/>
+    <qemu:arg value="on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny"/>
+  </qemu:commandline>
+</domain>

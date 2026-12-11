@@ -1,0 +1,9 @@
+target/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+*.qcow2
+*.pcap
+*.dump

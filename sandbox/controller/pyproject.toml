@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chimera-sandbox"
+version = "0.1.0"
+description = "CHIMERA Sandbox VM Controller, Analyst Controls, Coverage Classifier, and Host PCAP Capture"
+requires-python = ">=3.11"
+dependencies = [
+    "jinja2>=3.1",
+    "redis>=5.0",
+    "jsonschema>=4.22",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]

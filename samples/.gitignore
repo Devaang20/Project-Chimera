@@ -1,0 +1,6 @@
+windows/target/
+linux/benign_util
+linux/dropper_demo
+linux/evasive_sleeper
+linux/crasher_demo
+fixtures/eicar.com

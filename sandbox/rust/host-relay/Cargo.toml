@@ -1,0 +1,17 @@
+[package]
+name = "host-relay"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+base64.workspace = true
+ces-common = { path = "../ces-common" }
+clap.workspace = true
+hex.workspace = true
+redis = "0.27"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

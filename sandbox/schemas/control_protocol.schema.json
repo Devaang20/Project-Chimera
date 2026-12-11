@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chimera.local/schemas/control_protocol.schema.json",
+  "title": "CHIMERA Host <-> Guest Virtio-Serial Protocol v1",
+  "description": "Strict schema for length-prefixed JSON frames exchanged over virtio-serial (/dev/virtio-ports/org.chimera.agent.0). Host treats all guest-to-host frames as untrusted input with a 64 KiB frame cap.",
+  "oneOf": [
+    {
+      "title": "Host -> Guest: Push Sample",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "job_id", "filename", "sha256", "content_b64"],
+      "properties": {
+        "kind": { "const": "sample.push" },
+        "job_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "filename": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}$" },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "content_b64": { "type": "string" }
+      }
+    },
+    {
+      "title": "Host -> Guest: Execute Sample",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "job_id", "args"],
+      "properties": {
+        "kind": { "const": "sample.exec" },
+        "job_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "args": { "type": "array", "items": { "type": "string", "maxLength": 512 }, "maxItems": 32 }
+      }
+    },
+    {
+      "title": "Guest -> Host: CES Event",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "event"],
+      "properties": {
+        "kind": { "const": "ces.event" },
+        "event": { "$ref": "ces_event.schema.json" }
+      }
+    },
+    {
+      "title": "Guest -> Host: Heartbeat",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "job_id", "seq_last", "ts", "buffered_events"],
+      "properties": {
+        "kind": { "const": "agent.heartbeat" },
+        "job_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "seq_last": { "type": "integer", "minimum": 0 },
+        "ts": { "type": "string", "format": "date-time" },
+        "buffered_events": { "type": "integer", "minimum": 0 }
+      }
+    },
+    {
+      "title": "Guest -> Host: Sample Process Exited",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "job_id", "pid", "exit_code", "signal", "elapsed_ms"],
+      "properties": {
+        "kind": { "const": "sample.exited" },
+        "job_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "pid": { "type": "integer", "minimum": 0 },
+        "exit_code": { "type": ["integer", "null"] },
+        "signal": { "type": ["integer", "null"] },
+        "elapsed_ms": { "type": "integer", "minimum": 0 }
+      }
+    }
+  ]
+}
