@@ -97,7 +97,11 @@ def analyze_static(path: str) -> dict[str, Any]:
     context = multiprocessing.get_context("spawn")
     output = context.Queue(maxsize=1)
     process = context.Process(target=_worker, args=(str(source.resolve()), output), daemon=True)
-    process.start()
+    try:
+        process.start()
+    except Exception as exc:
+        output.close()
+        return _failure(f"Could not start analysis worker: {type(exc).__name__}: {exc}")
     try:
         result = output.get(timeout=ANALYSIS_TIMEOUT_SECONDS)
     except Empty:

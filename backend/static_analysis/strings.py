@@ -42,6 +42,8 @@ def classify_string(value: str) -> str | None:
 
 
 def extract_strings(source: str | Path | bytes, min_length: int = 4, max_count: int = 10000) -> list[dict[str, Any]]:
+    if max_count <= 0:
+        return []
     data = source if isinstance(source, bytes) else Path(source).read_bytes()
     found: list[dict[str, Any]] = []
     seen: set[tuple[int, str]] = set()

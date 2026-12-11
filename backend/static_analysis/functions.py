@@ -65,6 +65,25 @@ def discover_functions(path: str | Path, instructions: list[dict[str, Any]]) -> 
                         work.append(target)
                 elif insn["flow"] != "ret":
                     work.append(next_address)
+    else:
+        sorted_functions = sorted(functions, key=lambda item: int(item["address_int"]))
+        for insn in instructions:
+            if insn.get("flow") != "call" or insn.get("resolved_import") or not insn.get("target"):
+                continue
+            target = int(insn["target"], 16)
+            if not graph.has_node(hex(target)):
+                continue
+            caller = int(insn["address_int"])
+            owner = None
+            for index, function in enumerate(sorted_functions):
+                start = int(function["address_int"])
+                size = int(function.get("size", 0))
+                next_start = int(sorted_functions[index + 1]["address_int"]) if index + 1 < len(sorted_functions) else None
+                upper = start + size if size > 0 else next_start
+                if caller >= start and (upper is None or caller < upper):
+                    owner = function
+            if owner is not None:
+                graph.add_edge(hex(int(owner["address_int"])), hex(target))
 
     nodes = [{"id": node, **attrs} for node, attrs in graph.nodes(data=True)]
     edges = [{"source": source, "target": target} for source, target in graph.edges()]
