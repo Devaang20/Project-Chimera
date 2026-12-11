@@ -19,7 +19,10 @@ def _analyze_path(path_text: str) -> dict[str, Any]:
     from backend.static_analysis.adapters.elf import normalize_elf
     from backend.static_analysis.adapters.pe import normalize_pe
     from backend.static_analysis.capabilities import classify_imports
+    from backend.static_analysis.cfg import build_cfg
+    from backend.static_analysis.disasm import MAX_INSTRUCTIONS, disassemble
     from backend.static_analysis.evidence import to_evidence
+    from backend.static_analysis.functions import discover_functions
     from backend.static_analysis.strings import extract_strings
 
     path = Path(path_text)
@@ -37,8 +40,16 @@ def _analyze_path(path_text: str) -> dict[str, Any]:
     warnings = list(normalized.pop("warnings", [])) + list(normalized.pop("errors", []))
     strings = extract_strings(path, max_count=10000)
     capabilities = classify_imports(normalized["imports"], platform)
+    instructions, disasm_warnings = disassemble(path, MAX_INSTRUCTIONS)
+    warnings.extend(disasm_warnings)
+    function_result = discover_functions(path, instructions)
+    suspicious = {name for clue in capabilities if clue["category"] in {"injection", "anti_analysis", "persistence"} for name in clue["imports"]}
+    cfg = build_cfg(instructions, function_result["functions"], suspicious)
+    cfg["call_graph"] = function_result["call_graph"]
     normalized["strings"] = strings
     normalized["capabilities"] = capabilities
+    normalized["disassembly"] = instructions
+    normalized["cfg"] = cfg
 
     findings: list[dict[str, Any]] = []
     for warning in warnings:
@@ -63,7 +74,7 @@ def _analyze_path(path_text: str) -> dict[str, Any]:
     except Exception as exc:
         warnings.append(f"Schema validation failed: {type(exc).__name__}: {exc}")
         evidence = to_evidence(findings)
-    return {"normalized_static": normalized, "functions": [], "cfg": [], "evidence": evidence, "warnings": warnings}
+    return {"normalized_static": normalized, "functions": function_result["functions"], "cfg": cfg, "evidence": evidence, "warnings": warnings}
 
 
 def _worker(path_text: str, output: Any) -> None:
