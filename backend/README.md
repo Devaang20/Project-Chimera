@@ -118,7 +118,7 @@ backend/
 | Policies and rules: versioning, activation (admin only) | Real |
 | Live alerts over WebSocket | Real (polls the database every second) |
 | Process/entity graph for Cytoscape | Real, built from events |
-| Static engine | **Stand-in**: sections, entropy, imports, strings, entry disassembly; no CFG |
+| Static engine | Integrated: bounded ELF/PE parsing, strings, capability clues, evidence, disassembly, function summaries, and capped CFG |
 | Behavior engine | **Stand-in**: 3 hard-coded rules + 1 threshold; no DSL, no anomaly model |
 | Scoring | **Stand-in**: project-document formulas (noisy-OR risk, coverage-weighted confidence, can-vs-did, blind spots, deciding evidence) |
 | Rule validation | **Stand-in**: checks header, braces and `when:` only |
@@ -126,7 +126,7 @@ backend/
 
 ## How teammates plug in
 
-- **Person 3 (static):** replace `analyze(path)` in `app/engines/static_engine.py`. Keep the same output keys (the frontend's Static tab reads them).
+- **Person 3 (static):** implemented in `static_analysis/`; `app/engines/static_engine.analyze(path)` delegates to `analyze_static`, and the pipeline persists its normalized result and evidence.
 - **Person 2 (sandbox):** set `DYNAMIC_MODE=sandbox`. The adapter in `app/engines/dynamic_engine.py` already calls `run_dynamic_job` and `control_dynamic_job` with the names from `sandbox/README.md`.
 - **Person 4 (behavior + scoring):** replace `BehaviorTracker.process()` (event in → alerts and evidence out) and `score()` (everything in → report). Real rule parsing replaces `validate_dsl()` in `app/routers/rules.py`.
 
