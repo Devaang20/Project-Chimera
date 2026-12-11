@@ -80,30 +80,31 @@ Dashed boxes in the UI mark parts still to build.
 
 ## Switching from mock data to the real backend
 
-1. In `.env`, set `VITE_USE_MOCK=false` and `VITE_API_URL` to the backend address, then restart `npm run dev`.
-2. Pages don't change: they only call functions from `src/api/client.js`.
+1. In `.env`, set `VITE_USE_MOCK=false` and optionally set `VITE_API_URL` to the backend origin, then restart `npm run dev`.
+2. With an empty `VITE_API_URL`, Vite proxies `/api` and `/ws` to `http://localhost:8000`.
+3. Sign-in tokens are held in memory only. A page refresh requires signing in again.
 
 `.env` is personal to each machine and is not committed to Git; `.env.example` is the shared template.
 
-The backend needs these endpoints (draft API contract, for Person 1):
+The frontend follows the canonical API contract under `/api`:
 
 | Function | Method + path | Returns |
 |---|---|---|
-| `login` | `POST /auth/login` | `{ username, role, token }` |
-| `getJobs` | `GET /jobs` | list of jobs |
-| `getJob` | `GET /jobs/:id` | one job |
-| `uploadSample` | `POST /jobs` (multipart: file, policy_version, threshold_profile, duration_s) | `{ job_id, sha256, format, arch, state, duplicate_of }` |
-| `getStatic` | `GET /jobs/:id/static` | normalized static JSON |
-| `getEvents` | `GET /jobs/:id/events` | list of CES events |
-| `getEvidence` | `GET /jobs/:id/evidence` | list of evidence records |
-| `getAlerts` | `GET /jobs/:id/alerts` (later: WebSocket) | list of alerts |
-| `getReport` | `GET /jobs/:id/report` | report JSON |
-| `sendJobAction` | `POST /jobs/:id/actions` `{ action: pause/resume/extend/terminate/note }` | `{ ok }` |
-| `getPolicies` | `GET /policies` | list of policy versions |
-| `getSafetyLimits` | `GET /admin/safety-limits` (must return 403 for analysts) | limits object |
-| `getAuditLog` | `GET /admin/audit` | list of audit entries |
+| `login` | `POST /api/auth/login` | `{ access_token, token_type, role, username }` |
+| `getJobs` | `GET /api/jobs?limit=` | list of jobs |
+| `getJob` | `GET /api/jobs/:id` | one job |
+| `uploadSample` | `POST /api/jobs` (multipart: `file`, `duration_sec`) | job response |
+| `getStatic` | `GET /api/jobs/:id/static` | normalized static JSON |
+| `getEvents` | `GET /api/jobs/:id/events?after_seq=&limit=` | list of CES events |
+| `getEvidence` | `GET /api/jobs/:id/evidence` | list of evidence records |
+| `getAlerts` | `GET /api/jobs/:id/alerts` | list of alerts |
+| `getReport` | `GET /api/jobs/:id/report` | report JSON |
+| `sendControl` | `POST /api/jobs/:id/control` | `{ ok }` |
+| `getPolicies` | `GET /api/policies` | list of policy versions |
+| `getSafetyLimits` | `GET /api/admin/safety-limits` | limits object |
+| `getAuditLog` | `GET /api/admin/audit?limit=` | list of audit entries |
 
-The exact JSON shapes are in `src/mock/data.js`. Change them there first if the team agrees on a different shape, so the frontend and backend stay in sync.
+The backend contract is authoritative; mock data in `src/mock/data.js` remains available when `VITE_USE_MOCK=true`.
 
 ## Adding a new page
 

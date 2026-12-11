@@ -108,6 +108,15 @@ label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
 .alerts li { border-bottom: 1px solid #eee; padding: 8px 0; }
 
 .code { background: #111; color: #eee; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; margin: 0; }
+.link-button { border: 0; padding: 0; background: none; color: #111; text-decoration: underline; cursor: pointer; font: inherit; }
+.rule-editor { display: flex; height: 360px; border: 1px solid #bbb; border-radius: 6px; overflow: hidden; margin: 8px 0 12px; }
+.rule-gutter { width: 42px; flex: 0 0 42px; margin: 0; padding: 10px 8px; overflow: hidden; background: #f0f0f0; color: #777; text-align: right; line-height: 1.5; }
+.rule-source { flex: 1; min-width: 0; resize: none; border: 0; border-radius: 0; outline: none; padding: 10px; line-height: 1.5; white-space: pre; overflow: auto; }
+.rule-actions { margin-bottom: 12px; }
+.rule-results { margin-top: 16px; }
+.policy-json { max-height: 420px; overflow: auto; background: #f5f5f5; padding: 12px; border-radius: 6px; }
+.process-graph { height: 380px; width: 100%; background: #fafafa; border: 1px solid #eee; border-radius: 6px; }
+.graph-details { display: grid; gap: 6px; margin-top: 12px; }
 
 .bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; width: 100%; }
 .bar.small { display: inline-block; width: 80px; vertical-align: middle; }

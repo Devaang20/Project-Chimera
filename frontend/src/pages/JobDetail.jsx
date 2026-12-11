@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { getJob } from "../api/client.js";
 import useData from "../hooks/useData.js";
 import VerdictBadge from "../components/VerdictBadge.jsx";
@@ -13,8 +12,10 @@ const tabs = ["Live", "Static", "Events", "Evidence"];
 
 export default function JobDetail() {
   const { id } = useParams();
-  const { data: job, loading, error } = useData(() => getJob(id), `getJob:${id}`);
-  const [tab, setTab] = useState("Live");
+  const { data: job, loading, error } = useData(() => getJob(id), `getJob:${id}`, 5000);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const tab = tabs.includes(requestedTab) ? requestedTab : "Live";
 
   if (loading) return <p className="muted">Loading…</p>;
   if (error) return <p className="error">{error}</p>;
@@ -37,11 +38,19 @@ export default function JobDetail() {
 
       <div className="tabs">
         {tabs.map((t) => (
-          <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{t}</button>
+          <button
+            key={t}
+            className={tab === t ? "tab active" : "tab"}
+            onClick={() => {
+              setSearchParams(t === "Live" ? {} : { tab: t });
+            }}
+          >
+            {t}
+          </button>
         ))}
       </div>
 
-      {tab === "Live" && <LiveTab id={id} />}
+      {tab === "Live" && <LiveTab id={id} state={job.state} />}
       {tab === "Static" && <StaticTab id={id} />}
       {tab === "Events" && <EventsTab id={id} />}
       {tab === "Evidence" && <EvidenceTab id={id} />}
