@@ -279,6 +279,14 @@ export async function backtestRule(sourceDsl, maxJobs = 100) {
   });
 }
 
+export async function getUploadLimits() {
+  if (USE_MOCK) {
+    await mockWait();
+    return { max_duration_s: mock.safetyLimits.max_duration_s };
+  }
+  return request("/api/jobs/limits");
+}
+
 export async function getSafetyLimits() {
   if (USE_MOCK) {
     await mockWait();
