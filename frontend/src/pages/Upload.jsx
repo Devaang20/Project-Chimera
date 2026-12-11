@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { uploadSample, getSafetyLimits } from "../api/client.js";
+import { uploadSample, getUploadLimits } from "../api/client.js";
 import useData from "../hooks/useData.js";
 
 export default function Upload() {
-  const { data: limits } = useData(getSafetyLimits, "getSafetyLimits");
+  const { data: limits } = useData(getUploadLimits, "getUploadLimits");
   const [file, setFile] = useState(null);
   const [duration, setDuration] = useState(120);
   const [result, setResult] = useState(null);
