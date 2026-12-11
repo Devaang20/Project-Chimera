@@ -1,0 +1,83 @@
+linux:
+  network:
+    imports: [socket, connect, send, sendto, recv, recvfrom, getaddrinfo, gethostbyname, inet_pton, curl_easy_perform]
+    why: Can establish or use network communications.
+    legitimate_uses: Network clients, servers, update checks, and telemetry.
+  process_creation:
+    imports: [fork, vfork, execve, execl, execlp, execvp, posix_spawn, system, popen]
+    why: Can start or replace processes.
+    legitimate_uses: Shells, service managers, build tools, and application launchers.
+  injection:
+    imports: [ptrace, process_vm_writev]
+    why: Can inspect or modify another process.
+    legitimate_uses: Debuggers, profilers, crash handlers, and observability tools.
+  persistence:
+    imports: [inotify_add_watch, setxattr]
+    why: May support monitoring or modifying startup-related files and metadata.
+    legitimate_uses: File indexers, desktop services, backup software, and installers.
+  file_ops:
+    imports: [open, openat, read, write, rename, unlink, fopen, fwrite, remove]
+    why: Can read or modify filesystem contents.
+    legitimate_uses: Nearly all file-processing applications.
+  anti_analysis:
+    imports: [ptrace, prctl, clock_gettime]
+    why: May inspect tracing state or timing behavior.
+    legitimate_uses: Debugging support, process configuration, and performance measurement.
+  dynamic_loading:
+    imports: [dlopen, dlsym, dlclose]
+    why: Can load code modules at runtime.
+    legitimate_uses: Plugin systems, optional features, and shared libraries.
+windows:
+  network:
+    imports: [socket, connect, send, recv, InternetOpenA, InternetOpenW, WinHttpOpen, WinHttpSendRequest, DnsQuery_A, GetAddrInfoW]
+    why: Can establish or use network communications.
+    legitimate_uses: Network clients, servers, update checks, and telemetry.
+  process_creation:
+    imports: [CreateProcessA, CreateProcessW, ShellExecuteExW, WinExec]
+    why: Can start or replace processes.
+    legitimate_uses: Application launchers, installers, and service managers.
+  injection:
+    imports: [OpenProcess, VirtualAllocEx, WriteProcessMemory, CreateRemoteThread, NtWriteVirtualMemory, NtCreateThreadEx]
+    why: Can write memory or start execution in another process.
+    legitimate_uses: Debuggers, accessibility tools, profilers, and security software.
+  persistence:
+    imports: [RegSetValueExA, RegSetValueExW, CreateServiceA, CreateServiceW, TaskScheduler]
+    why: Can modify registry or service configuration associated with startup.
+    legitimate_uses: Installers, endpoint management, and system administration.
+  file_ops:
+    imports: [CreateFileA, CreateFileW, WriteFile, ReadFile, DeleteFileW, MoveFileExW]
+    why: Can read or modify filesystem contents.
+    legitimate_uses: Nearly all file-processing applications.
+  anti_analysis:
+    imports: [IsDebuggerPresent, CheckRemoteDebuggerPresent, NtQueryInformationProcess, OutputDebugStringW, QueryPerformanceCounter, GetTickCount]
+    why: May inspect debugger state or timing behavior.
+    legitimate_uses: Diagnostics, compatibility checks, and performance measurement.
+  dynamic_loading:
+    imports: [LoadLibraryA, LoadLibraryW, GetProcAddress, LdrLoadDll]
+    why: Can load code modules at runtime.
+    legitimate_uses: Plugin systems, optional features, and shared libraries.
+combinations:
+  - name: remote_process_memory_write
+    platform: windows
+    imports: [VirtualAllocEx, WriteProcessMemory, CreateRemoteThread]
+    category: injection
+    why: The combined APIs can allocate, populate, and execute memory in another process.
+    legitimate_uses: Debuggers, profilers, accessibility tools, and security software.
+  - name: traced_process_memory_write
+    platform: linux
+    imports: [ptrace, process_vm_writev]
+    category: injection
+    why: The combined APIs can control and modify a traced process.
+    legitimate_uses: Debuggers, crash handlers, and instrumentation tools.
+  - name: process_spawn_and_network
+    platform: linux
+    imports: [fork, execl, connect]
+    category: process_creation
+    why: Process creation, program execution, and network connection APIs coexist.
+    legitimate_uses: Installers, command-line clients, and service launchers.
+  - name: process_exec_and_network
+    platform: linux
+    imports: [fork, execve, connect]
+    category: process_creation
+    why: Process creation, program execution, and network connection APIs coexist.
+    legitimate_uses: Installers, command-line clients, and service launchers.

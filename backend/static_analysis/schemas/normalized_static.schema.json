@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chimera.local/schemas/normalized_static.schema.json",
+  "title": "CHIMERA Normalized Static Analysis (draft)",
+  "description": "Draft based on the backend static-engine stand-in and frontend StaticTab; enrichment fields remain optional.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["sha256", "format", "arch", "entry_point", "sections", "imports", "exports", "strings", "disassembly", "cfg", "dataflow_findings", "flags"],
+  "properties": {
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "format": { "type": "string", "enum": ["ELF", "PE"] },
+    "architecture": { "type": "string" },
+    "arch": { "type": "string" },
+    "size": { "type": "integer", "minimum": 0 },
+    "entry_point": { "type": ["string", "integer", "null"] },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "size"],
+        "properties": {
+          "name": { "type": "string" },
+          "vaddr": { "type": ["string", "integer"] },
+          "size": { "type": "integer", "minimum": 0 },
+          "entropy": { "type": "number", "minimum": 0, "maximum": 8 },
+          "flags": { "type": "string" },
+          "perms": { "type": "string" }
+        },
+        "additionalProperties": true
+      }
+    },
+    "imports": { "type": "array", "items": { "type": "object", "required": ["lib", "func", "capability"], "additionalProperties": true } },
+    "exports": { "type": "array", "items": { "type": ["string", "object"] } },
+    "metadata": { "type": "object", "additionalProperties": true },
+    "strings": { "type": "array", "items": { "type": "object", "required": ["value", "kind", "offset"], "additionalProperties": true } },
+    "disassembly": { "type": "array", "items": { "type": "object", "required": ["addr", "text"], "additionalProperties": true } },
+    "cfg": {
+      "type": "object",
+      "required": ["nodes", "edges", "truncated"],
+      "properties": {
+        "nodes": { "type": "array", "items": { "type": "object", "required": ["id", "label"], "additionalProperties": true } },
+        "edges": { "type": "array", "items": { "type": "object", "required": ["from", "to", "label"], "additionalProperties": true } },
+        "truncated": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "capabilities": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+    "call_graph": {
+      "type": "object",
+      "required": ["nodes", "edges", "truncated"],
+      "properties": {
+        "nodes": { "type": "array", "items": { "type": "object", "required": ["id"], "additionalProperties": true } },
+        "edges": { "type": "array", "items": { "type": "object", "required": ["source", "target"], "additionalProperties": true } },
+        "truncated": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "function_instruction_summary": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+    "dataflow_findings": { "type": "array" },
+    "flags": { "type": "array", "items": { "type": "string" } }
+  }
+}

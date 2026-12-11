@@ -23,6 +23,15 @@ def active_limits(db) -> dict:
     return dict(row.limits) if row else {}
 
 
+def _static_error_result(message: str) -> dict:
+    return {
+        "error": message, "warnings": [message], "format": "unknown", "arch": "unknown",
+        "entry_point": None, "sections": [], "imports": [], "exports": [], "strings": [],
+        "disassembly": [], "cfg": {"nodes": [], "edges": [], "truncated": False},
+        "dataflow_findings": [], "flags": [], "sha256": "", "size": 0,
+    }
+
+
 def run_pipeline(job_id: str):
     db = SessionLocal()
     try:
@@ -31,12 +40,29 @@ def run_pipeline(job_id: str):
             return
         _set_state(db, job, "ANALYZING")
 
+        analysis_evidence = []
+        native_static_result = False
         try:
-            job.static_result = run_static(job.quarantine_path)
+            analysis = run_static(job.quarantine_path)
+            if isinstance(analysis, dict) and "normalized_static" in analysis:
+                normalized = analysis.get("normalized_static")
+                if isinstance(normalized, dict):
+                    job.static_result = normalized
+                    analysis_evidence = analysis.get("evidence", [])
+                    native_static_result = True
+                else:
+                    details = "; ".join(analysis.get("warnings", [])) or "Static analysis returned no normalized result"
+                    job.static_result = _static_error_result(details)
+            else:
+                job.static_result = analysis if isinstance(analysis, dict) else _static_error_result("Static worker returned a non-object result")
         except Exception as exc:
             log.warning("static analysis failed for %s: %s", job_id, exc)
-            job.static_result = {"error": f"Static analysis failed: {exc}", "imports": [], "strings": [], "sections": [], "exports": [], "disassembly": [], "cfg": {"nodes": [], "edges": []}, "dataflow_findings": [], "flags": []}
+            job.static_result = _static_error_result(f"Static analysis failed: {exc}")
         db.commit()
+        for item in analysis_evidence:
+            db.add(Evidence(job_id=job_id, evidence_id=item["evidence_id"], payload=item))
+        if analysis_evidence:
+            db.commit()
 
         tracker = behavior_engine.BehaviorTracker(job.static_result)
         seen_seq = set()
@@ -79,7 +105,7 @@ def run_pipeline(job_id: str):
         _set_state(db, job, "SCORING")
         policy = db.get(Policy, job.policy_version)
         events = [e.payload for e in db.scalars(select(Event).where(Event.job_id == job_id).order_by(Event.seq))]
-        static_ev = tracker.static_evidence()
+        static_ev = [] if native_static_result else tracker.static_evidence()
         for ev in static_ev:
             db.add(Evidence(job_id=job_id, evidence_id=ev["evidence_id"], payload=ev))
         db.commit()

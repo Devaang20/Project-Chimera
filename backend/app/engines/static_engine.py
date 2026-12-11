@@ -1,4 +1,4 @@
-# Static engine (stand-in, Person 3 replaces analyze())
+# Static engine adapter for Person 3's isolated analysis module
 
 import math
 import re
@@ -7,6 +7,11 @@ from collections import Counter
 import lief
 
 from .capabilities import CAPABILITY_LABELS, IMPORT_CAPABILITIES
+
+try:
+    from static_analysis.analyze import analyze_static
+except ImportError:
+    from backend.static_analysis.analyze import analyze_static
 
 lief.logging.disable()
 
@@ -79,61 +84,4 @@ def disassemble_entry(binary, max_instructions: int = 40) -> list:
 
 
 def analyze(path: str) -> dict:
-    data = open(path, "rb").read()
-    binary = lief.parse(path)
-    flags = []
-
-    sections = []
-    for s in binary.sections:
-        if not s.name:
-            continue
-        perms = section_perms(binary, s)
-        ent = entropy(bytes(s.content))
-        sections.append({
-            "name": s.name,
-            "vaddr": hex(s.virtual_address),
-            "size": s.size,
-            "entropy": ent,
-            "perms": perms,
-        })
-        if ent > 7.2 and "high_entropy_section" not in flags:
-            flags.append("high_entropy_section")
-        if "w" in perms and "x" in perms and "writable_executable_section" not in flags:
-            flags.append("writable_executable_section")
-
-    imports = []
-    seen = set()
-    for f in binary.imported_functions:
-        name = f.name.split("@")[0]
-        if not name or name in seen:
-            continue
-        seen.add(name)
-        lib = getattr(f, "library", None)
-        lib_name = lib.name if lib is not None and hasattr(lib, "name") else ""
-        cap = IMPORT_CAPABILITIES.get(name)
-        imports.append({"lib": lib_name, "func": name, "capability": CAPABILITY_LABELS.get(cap) if cap else None})
-
-    if len(imports) < 5:
-        flags.append("few_imports")
-
-    exports = sorted({f.name.split("@")[0] for f in binary.exported_functions if f.name})[:200]
-
-    try:
-        disassembly = disassemble_entry(binary)
-    except Exception:
-        disassembly = []
-
-    return {
-        "format": "ELF" if binary.format == lief.Binary.FORMATS.ELF else "PE",
-        "arch": binary.abstract.header.architecture.name.lower(),
-        "entry_point": hex(binary.entrypoint),
-        "sections": sections,
-        "imports": imports,
-        "exports": exports,
-        "strings": classify_strings(data),
-        "disassembly": disassembly,
-        "cfg": {"nodes": [], "edges": []},
-        "dataflow_findings": [],
-        "flags": flags,
-        "engine": "stand-in",
-    }
+    return analyze_static(path)

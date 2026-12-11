@@ -1,0 +1,3 @@
+backend/static_analysis/tests/fixtures/
+__pycache__/
+*.py[cod]
